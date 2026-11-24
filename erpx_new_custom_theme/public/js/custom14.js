@@ -835,10 +835,11 @@ window.erpx_custom = window.erpx_custom || {};
   }
 
   function company_name() {
-    if (window.frappe && frappe.boot && frappe.boot.erpx_company_name) {
-      return frappe.boot.erpx_company_name;
+    // Brand header menampilkan user yang sedang login.
+    if (window.frappe && frappe.boot && frappe.boot.user) {
+      return frappe.boot.user.full_name || frappe.boot.user.name || "ERPX";
     }
-    return (window.frappe && frappe.defaults.get_user_default("company")) || "ERPX";
+    return "ERPX";
   }
 
   function render_brand() {
