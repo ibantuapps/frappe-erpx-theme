@@ -752,7 +752,17 @@ select.form-control {
 .form-grid {
   border: 1px solid var(--border) !important;
   border-radius: var(--r-md) !important;
-  overflow: hidden !important;
+  /* JANGAN overflow hidden: dropdown Link di dalam child table
+     akan ikut terpotong dan pilihannya tidak muncul. */
+  overflow: visible !important;
+}
+.form-grid .grid-heading-row {
+  border-top-left-radius: var(--r-md) !important;
+  border-top-right-radius: var(--r-md) !important;
+}
+.form-grid .grid-body {
+  border-bottom-left-radius: var(--r-md) !important;
+  border-bottom-right-radius: var(--r-md) !important;
 }
 .grid-heading-row {
   background: #FAFBFC !important;
@@ -2702,4 +2712,77 @@ html body.erpx-sidebar-mini .erpx-sidebar-brand .erpx-brand-text {
 /* Sembunyikan menu Help di navbar */
 .dropdown-help {
   display: none !important;
+}
+
+/* Dropdown Link di child table harus tampil di atas baris lain */
+.form-grid .awesomplete,
+.grid-row .awesomplete,
+.grid-row-open .awesomplete {
+  z-index: 60 !important;
+}
+
+.form-grid .awesomplete > ul,
+.grid-row .awesomplete > ul,
+.awesomplete_list_1 {
+  z-index: 2000 !important;
+}
+
+/* Container grid Frappe memakai overflow-x: clip / form-in-grid
+   overflow: hidden — keduanya memotong dropdown Link di child table. */
+.form-grid-container,
+.grid-form-body,
+.form-grid {
+  overflow: visible !important;
+}
+
+.grid-row .form-in-grid,
+.grid-row-open .form-in-grid,
+.form-in-grid {
+  overflow: visible !important;
+}
+
+/* ============================================================
+   List view: pastikan tabel memakai lebar penuh.
+   Frappe memberi .level-left flex:4 / min-width:80% dan
+   .level-right flex:1, sehingga kolom hanya memakai ~80%.
+   ============================================================ */
+.frappe-list,
+.frappe-list .result,
+.frappe-list .list-row-head,
+.frappe-list .list-row-container {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+.frappe-list .list-row-head .level-left,
+.frappe-list .list-row .level-left {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+.frappe-list .list-row-head .level-right,
+.frappe-list .list-row .level-right {
+  flex: 0 0 auto !important;
+  margin-left: 8px !important;
+}
+
+/* ============================================================
+   Cegah "flash" tabel berantakan sebelum lebar kolom dihitung.
+   custom14.js menambahkan .erpx-cols-ready setelah selesai.
+   Fallback CSS: tetap muncul otomatis setelah 1,2 detik.
+   ============================================================ */
+.frappe-list:not(.erpx-cols-ready) .list-row-head,
+.frappe-list:not(.erpx-cols-ready) .list-row-container {
+  opacity: 0;
+  animation: erpx-list-reveal 0s 1.2s forwards;
+}
+
+@keyframes erpx-list-reveal {
+  to { opacity: 1; }
+}
+
+.frappe-list.erpx-cols-ready .list-row-head,
+.frappe-list.erpx-cols-ready .list-row-container {
+  opacity: 1;
+  animation: none;
 }

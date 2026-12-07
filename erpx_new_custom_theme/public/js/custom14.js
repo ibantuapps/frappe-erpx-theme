@@ -697,42 +697,56 @@ window.erpx_custom = window.erpx_custom || {};
     var font = style.font || ((style.fontSize || "11px") + " " + (style.fontFamily || "sans-serif"));
     var upper = (style.textTransform || "").toLowerCase() === "uppercase";
 
-    var widths = [];
+    // Lebar minimum tiap kolom mengikuti teks header (satu baris).
+    var basis = [];
     $cols.each(function () {
       var raw = $(this).text().trim();
       var text = upper ? raw.toUpperCase() : raw;
-      widths.push(Math.max(110, Math.ceil(measure_text(text, font)) + 44));
+      basis.push(Math.max(110, Math.ceil(measure_text(text, font)) + 44));
     });
 
-    // Kalau total lebar header lebih kecil dari area list, lebarkan
-    // proporsional supaya tabel tetap memenuhi satu layar (tidak kecil
-    // dan tidak menyisakan ruang kosong di kanan).
-    var $result = $list.find(".result").first();
-    var available = $result.length ? $result[0].clientWidth : 0;
-    var total_base = widths.reduce(function (a, b) { return a + b; }, 0);
-    if (available && total_base + 96 < available) {
-      var target = available - 96;
-      var scale = target / total_base;
-      widths = widths.map(function (w) { return Math.max(96, Math.floor(w * scale)); });
-      var diff = target - widths.reduce(function (a, b) { return a + b; }, 0);
-      if (diff) widths[widths.length - 1] += diff;
+    // Sesuaikan juga dengan ISI baris: ambil teks terpanjang per kolom
+    // supaya lebar mengikuti data, bukan hanya header.
+    var row_font = font;
+    var $first_row_col = $list.find(".list-row .list-row-col").first();
+    if ($first_row_col.length) {
+      var rs = window.getComputedStyle($first_row_col[0]);
+      row_font = rs.font || ((rs.fontSize || "13px") + " " + (rs.fontFamily || "sans-serif"));
     }
+
+    var wants = basis.slice();
+    $list.find(".list-row").each(function () {
+      $(this).find(".list-row-col").each(function (i) {
+        if (i >= wants.length) return;
+        var txt = (this.innerText || "").replace(/\s+/g, " ").trim();
+        if (!txt) return;
+        var w = Math.ceil(measure_text(txt, row_font)) + 46;
+        // batasi supaya kolom judul/deskripsi tidak mendominasi
+        w = Math.min(w, i === 0 ? 420 : 320);
+        if (w > wants[i]) wants[i] = w;
+      });
+    });
+    basis = wants.map(function (w, i) { return Math.max(w, basis[i]); });
 
     function size_cell(el, width) {
       if (!width) return;
-      el.style.flex = "0 0 " + width + "px";
+      // flex-grow: 1 -> kolom otomatis mengisi sisa lebar container
+      // (responsif saat sidebar dibuka/ditutup atau window di-resize).
+      el.style.flex = "1 1 " + width + "px";
       el.style.minWidth = width + "px";
-      el.style.maxWidth = width + "px";
+      el.style.maxWidth = "none";
     }
 
-    $cols.each(function (i) { size_cell(this, widths[i]); });
+    $cols.each(function (i) { size_cell(this, basis[i]); });
     $list.find(".list-row").each(function () {
       $(this).find(".list-row-col").each(function (i) {
-        size_cell(this, widths[i]);
+        size_cell(this, basis[i]);
       });
     });
 
-    var total = widths.reduce(function (a, b) { return a + b; }, 0) + 96;
+    // min-width total = jumlah minimum; kalau container lebih kecil,
+    // .result akan menampilkan scroll horizontal.
+    var total = basis.reduce(function (a, b) { return a + b; }, 0) + 96;
     $head.css("min-width", total + "px");
     $list.find(".list-row-container").css("min-width", total + "px");
   }
@@ -742,18 +756,23 @@ window.erpx_custom = window.erpx_custom || {};
     var route = frappe.get_route() || [];
     if (route[0] !== "List") return;
     var $list = $(".frappe-list").first();
-    if ($list.length) apply_column_widths($list);
+    if (!$list.length) return;
+    apply_column_widths($list);
+    // Tampilkan list setelah lebar kolom siap (hindari tampilan
+    // "berantakan" pada akses pertama sebelum pengukuran selesai).
+    $list.addClass("erpx-cols-ready");
   }
 
   var timer = null;
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(run, 180);
+    timer = setTimeout(run, 60);
   }
 
   if (window.jQuery) {
     $(document).on("page-change", schedule);
     $(window).on("resize", schedule);
+    $(document).on("click", ".sidebar-toggle-btn", schedule);
     $(document).ready(function () {
       setTimeout(schedule, 500);
       setTimeout(schedule, 1200);

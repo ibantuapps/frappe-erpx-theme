@@ -65,7 +65,7 @@ function renderPaymentKPI(listview) {
 
       '<div class="pe-kpi-card">',
         '<div class="pe-kpi-card__body">',
-          '<div class="pe-kpi-card__label">' + __("Xendit Escrow Settlement") + '</div>',
+          '<div class="pe-kpi-card__label">' + __("Escrow Settlement") + '</div>',
           '<div class="pe-kpi-card__val" id="pe-kpi-escrow"></div>',
           '<div class="pe-kpi-card__sub pe-kpi-card__sub--green">• ' + __("Auto-Reconciled Today") + '</div>',
         '</div>',
