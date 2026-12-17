@@ -634,12 +634,15 @@ def get_audit_trail(company=None, limit=10):
 
 
 @frappe.whitelist()
-def get_payment_entry_summary(company=None):
+def get_payment_entry_summary(company=None, from_date=None, to_date=None):
     """
     KPI Summary di atas List View Payment Entry:
-    - Total Receive (bulan ini, docstatus=1)
-    - Total Pay / Disburse (bulan ini, docstatus=1)
+    - Total Receive (docstatus=1)
+    - Total Pay / Disburse (docstatus=1)
     - Selisih netto kas (receive - disburse)
+
+    Periode mengikuti filter tanggal list view (from_date/to_date).
+    Kalau tidak ada filter tanggal, default = bulan berjalan.
     """
     company = _resolve_company(company)
 
@@ -650,6 +653,13 @@ def get_payment_entry_summary(company=None):
     today = frappe.utils.getdate(frappe.utils.nowdate())
     month_start = today.replace(day=1)
 
+    if from_date or to_date:
+        start = frappe.utils.getdate(from_date) if from_date else frappe.utils.getdate("2000-01-01")
+        end = frappe.utils.getdate(to_date) if to_date else today
+    else:
+        start = month_start
+        end = today
+
     rec = frappe.db.sql("""
         SELECT
             SUM(paid_amount) AS total,
@@ -659,7 +669,7 @@ def get_payment_entry_summary(company=None):
           AND payment_type = 'Receive'
           AND docstatus = 1
           AND posting_date BETWEEN %(start)s AND %(end)s
-    """, {'company': company, 'start': month_start, 'end': today}, as_dict=True)[0] or {}
+    """, {'company': company, 'start': start, 'end': end}, as_dict=True)[0] or {}
 
     pay = frappe.db.sql("""
         SELECT
@@ -670,7 +680,7 @@ def get_payment_entry_summary(company=None):
           AND payment_type = 'Pay'
           AND docstatus = 1
           AND posting_date BETWEEN %(start)s AND %(end)s
-    """, {'company': company, 'start': month_start, 'end': today}, as_dict=True)[0] or {}
+    """, {'company': company, 'start': start, 'end': end}, as_dict=True)[0] or {}
 
     tot_rec = float(rec.get('total') or 0)
     tot_pay = float(pay.get('total') or 0)
@@ -686,7 +696,7 @@ def get_payment_entry_summary(company=None):
         WHERE pe.company = %(company)s
           AND pe.docstatus = 1
           AND pe.posting_date BETWEEN %(start)s AND %(end)s
-    """, {'company': company, 'start': month_start, 'end': today}, as_dict=True)[0] or {}
+    """, {'company': company, 'start': start, 'end': end}, as_dict=True)[0] or {}
 
     ev_total = int(evidence.get('total') or 0)
     ev_documented = int(evidence.get('documented') or 0)

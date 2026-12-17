@@ -67,7 +67,7 @@ function renderPaymentKPI(listview) {
         '<div class="pe-kpi-card__body">',
           '<div class="pe-kpi-card__label">' + __("Escrow Settlement") + '</div>',
           '<div class="pe-kpi-card__val" id="pe-kpi-escrow"></div>',
-          '<div class="pe-kpi-card__sub pe-kpi-card__sub--green">• ' + __("Auto-Reconciled Today") + '</div>',
+          '<div class="pe-kpi-card__sub pe-kpi-card__sub--green" id="pe-kpi-escrow-sub">• ' + __("This Month") + '</div>',
         '</div>',
         '<div class="pe-kpi-card__badge pe-kpi-card__badge--blue">',
           '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
@@ -85,11 +85,68 @@ function renderPaymentKPI(listview) {
   }
 }
 
+function getPaymentDateRange(listview) {
+  // Baca filter posting_date dari list view (URL / filter bar).
+  // Mendukung Between, =, >=, <=, >, < (operator case-insensitive).
+  var filters = getPaymentListFilters(listview);
+  var from_date = null;
+  var to_date = null;
+
+  function normDate(v) {
+    if (!v) return null;
+    var s = String(v).trim();
+    if (!s) return null;
+    return s.slice(0, 10);
+  }
+
+  filters.forEach(function (f) {
+    if (!f || String(f[1] || '').toLowerCase() !== 'posting_date') return;
+    var op = String(f[2] || '').toLowerCase();
+    var val = f[3];
+
+    if (op === 'between') {
+      var arr = [];
+      if (Array.isArray(val)) arr = val;
+      else if (typeof val === 'string') arr = val.replace(/^\[|\]$/g, '').split(',');
+      var a = normDate(arr[0]);
+      var b = normDate(arr[1]);
+      if (a) from_date = a;
+      if (b) to_date = b;
+    } else if (op === '=' || op === 'like') {
+      var one = normDate(val);
+      if (one) { from_date = one; to_date = one; }
+    } else if (op === '>=' || op === '>') {
+      var g = normDate(val);
+      if (g) from_date = g;
+    } else if (op === '<=' || op === '<') {
+      var l = normDate(val);
+      if (l) to_date = l;
+    }
+  });
+
+  return { from_date: from_date, to_date: to_date };
+}
+
+function getPaymentListFilters(listview) {
+  try {
+    if (listview && typeof listview.get_filters_for_args === 'function') {
+      return listview.get_filters_for_args() || [];
+    }
+    if (listview && listview.filter_area && listview.filter_area.get) {
+      return listview.filter_area.get() || [];
+    }
+  } catch (e) { /* abaikan */ }
+  return [];
+}
+
 function loadPaymentKPIData(listview) {
   var $scope = (listview && listview.$page && listview.$page.length) ? listview.$page : $(document);
   var args = {};
   var company = getActiveCompany(listview);
   if (company) args.company = company;
+  var range = getPaymentDateRange(listview);
+  if (range.from_date) args.from_date = range.from_date;
+  if (range.to_date) args.to_date = range.to_date;
 
   // Cegah respons lama menimpa respons baru saat filter diganti cepat
   var seq = ((listview && listview.__pe_kpi_seq) || 0) + 1;
@@ -116,6 +173,13 @@ function loadPaymentKPIData(listview) {
 
         if ($e.length) $e.text(d.total_escrow_fmt || '');
 
+        var $eSub = $scope.find('[id="pe-kpi-escrow-sub"]');
+        if ($eSub.length) {
+          var periodLabel = (range.from_date || range.to_date)
+            ? ((range.from_date || '...') + ' \u2013 ' + (range.to_date || '...'))
+            : __("This Month");
+          $eSub.text('\u2022 ' + periodLabel);
+        }
       }
     }
   });
@@ -138,8 +202,8 @@ function getActiveCompany(listview) {
 
   var company = null;
   filters.forEach(function (f) {
-    if (!f || f[1] !== 'company') return;
-    var operator = f[2];
+    if (!f || String(f[1] || '').toLowerCase() !== 'company') return;
+    var operator = String(f[2] || '').toLowerCase();
     var value = f[3];
 
     if (operator === '=' && value) {
